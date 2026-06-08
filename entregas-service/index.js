@@ -14,5 +14,5 @@ app.use((req, res) => res.status(404).json({ error: 'Rota não encontrada' }));
 app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
 
 app.listen(PORT, () => {
-  console.log(`\n📦 entregas-service rodando na porta ${PORT}`);
+  console.log(`\n entregas-service rodando na porta ${PORT}`);
 });

@@ -36,8 +36,6 @@ export async function getEntregaById(req, res) {
   }
 }
 
-// Entregador deposita encomenda
-// Body: { locker_id, condomino_id, tamanho, entregador? }
 export async function registrarEntrega(req, res) {
   try {
     const { locker_id, condomino_id, tamanho, entregador } = req.body;
@@ -46,7 +44,6 @@ export async function registrarEntrega(req, res) {
     if (!['P', 'M', 'G', 'XG'].includes(tamanho))
       return res.status(400).json({ error: 'Tamanho inválido. Use P, M, G ou XG' });
 
-    // Verifica se o locker existe
     try {
       await axios.get(`${LOCKERS_URL}/lockers/${locker_id}`);
     } catch (err) {
@@ -55,7 +52,6 @@ export async function registrarEntrega(req, res) {
       return res.status(503).json({ error: 'Serviço de lockers indisponível' });
     }
 
-    // Busca compartimento disponível do tamanho solicitado
     let compartimento;
     try {
       const { data } = await axios.get(
@@ -68,13 +64,11 @@ export async function registrarEntrega(req, res) {
       return res.status(503).json({ error: 'Erro ao buscar compartimentos disponíveis' });
     }
 
-    // Marca compartimento como ocupado
     await axios.patch(`${LOCKERS_URL}/lockers/compartimentos/ocupacao`, {
       compartimento_id: compartimento.id,
       ocupado: true,
     });
 
-    // Registra a entrega
     await getDb();
     const id = uuidv4();
     const codigo_retirada = gerarCodigoRetirada();
@@ -99,8 +93,6 @@ export async function registrarEntrega(req, res) {
   }
 }
 
-// Condômino retira encomenda informando o código
-// Body: { codigo_retirada }
 export async function retirarEntrega(req, res) {
   try {
     await getDb();
@@ -111,7 +103,6 @@ export async function retirarEntrega(req, res) {
     if (entrega.codigo_retirada !== req.body.codigo_retirada)
       return res.status(401).json({ error: 'Código de retirada inválido' });
 
-    // Aciona abertura do compartimento
     try {
       await axios.post(`${ABERTURA_URL}/abertura/abrir`, {
         locker_id: entrega.locker_id,
@@ -121,14 +112,12 @@ export async function retirarEntrega(req, res) {
       console.warn('[AVISO] Serviço de abertura indisponível');
     }
 
-    // Atualiza status
     const retirada_em = new Date().toISOString();
     await dbRun(
       "UPDATE entregas SET status = 'RETIRADA', retirada_em = $1 WHERE id = $2",
       [retirada_em, req.params.id]
     );
 
-    // Libera compartimento
     await axios.patch(`${LOCKERS_URL}/lockers/compartimentos/ocupacao`, {
       compartimento_id: entrega.compartimento_id,
       ocupado: false,
